@@ -569,6 +569,7 @@ Tested against n8n's current community-node API (`n8nNodesApiVersion: 1`).
 ## Resources
 
 - [Rendobar n8n docs](https://rendobar.com/docs/automation/n8n)
+- [Rendobar service status](https://status.rendobar.com)
 - [n8n community nodes](https://docs.n8n.io/integrations/community-nodes/)
 - [Changelog](https://github.com/rendobar/n8n-nodes-rendobar/blob/main/CHANGELOG.md)
 
