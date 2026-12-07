@@ -10,7 +10,7 @@
 //   tell you about a version that is already public. On a pull request that is
 //   the wrong answer: by then the bad version is published.
 //
-//   The scanner exports `analyzePackage(dir, patterns)`, which is the exact
+//   The scanner exports `lintDirectory(dir, patterns)`, which is the exact
 //   function both of its legs call. This script drives that against the repo
 //   and against the tarball `npm pack` would publish, reproducing the scan the
 //   n8n reviewer will run — minus provenance, which cannot exist before the
@@ -48,11 +48,11 @@ const scannerEntry = join(
 	'node_modules',
 	'@n8n',
 	'scan-community-package',
-	'scanner',
-	'scanner.mjs',
+	'dist',
+	'scanner.js',
 );
 
-const { analyzePackage, SOURCE_FILE_PATTERNS } = await import(pathToFileURL(scannerEntry).href);
+const { lintDirectory, SOURCE_FILE_PATTERNS } = await import(pathToFileURL(scannerEntry).href);
 
 // The tarball leg needs the artifact `npm publish` would upload. `npm pack`
 // builds exactly that from the `files` field. Scripts are skipped so packing
@@ -95,12 +95,12 @@ const legs = [
 	{
 		name: 'Source',
 		what: '`package.json` and `{nodes,credentials}/**` in this commit',
-		result: await analyzePackage(REPO_ROOT, SOURCE_FILE_PATTERNS),
+		result: await lintDirectory(REPO_ROOT, SOURCE_FILE_PATTERNS),
 	},
 	{
 		name: 'Packed artifact',
 		what: 'the compiled `.js` and `package.json` inside the tarball `npm publish` would upload',
-		result: await analyzePackage(packedPackageDir(), ['**/*.js', 'package.json']),
+		result: await lintDirectory(packedPackageDir(), ['**/*.js', 'package.json']),
 	},
 ];
 
