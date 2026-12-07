@@ -14,8 +14,8 @@
 # trusted publisher support — installed in the workflow below).
 #
 # ─── RELEASE PROCESS ───────────────────────────────────────────────────────────
-# Run `npm run release` locally to bump the version interactively, update the
-# changelog, commit, tag, and push. The pushed tag triggers this workflow, which
+# release-please.yml bumps the version and the changelog in a release PR. Merging
+# it creates the tag, which triggers this workflow. `npm run release` here
 # (detecting GITHUB_ACTIONS) lints, builds, and publishes with provenance.
 
 name: Publish

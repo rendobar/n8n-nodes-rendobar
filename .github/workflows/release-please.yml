@@ -1,0 +1,41 @@
+# Version bumps, the CHANGELOG and the tag, the way rendobar-go and rendobar/
+# activepieces-piece release. A feat or fix merged to main opens a release PR. It
+# merges itself once CI passes, unless the release is breaking: then it is labelled
+# `breaking` and the owner merges it by hand. The merge creates the plain X.Y.Z tag
+# (like 0.6.1) that publish.yml publishes to npm.
+name: release-please
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # escape hatch for a release that did not run
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      prs_created: ${{ steps.release.outputs.prs_created }}
+      prs: ${{ steps.release.outputs.prs }}
+    steps:
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          # A PAT, not GITHUB_TOKEN: GitHub fires no workflow for a tag GITHUB_TOKEN
+          # creates, so publish.yml would never run.
+          token: ${{ secrets.ORG_AUTOMATION_PAT }}
+
+  automerge:
+    needs: release-please
+    if: needs.release-please.outputs.prs_created == 'true'
+    permissions: {}
+    uses: rendobar/.github/.github/workflows/release-automerge.yml@main
+    with:
+      prs: ${{ needs.release-please.outputs.prs }}
+    secrets:
+      token: ${{ secrets.ORG_AUTOMATION_PAT }}
