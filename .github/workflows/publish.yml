@@ -41,7 +41,8 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: 'lts/*'
+          # n8n runs on Node 24; on 26 the isolated-vm peer fails to build. See ci.yml.
+          node-version: '24'
           # No registry-url: setting it writes an _authToken placeholder to
           # ~/.npmrc that overrides OIDC trusted-publisher auth and 404s the
           # publish. The registry is configured manually below.

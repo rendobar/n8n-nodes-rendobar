@@ -25,7 +25,9 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: 'lts/*'
+          # n8n runs on Node 24. lts/* moved to 26, where isolated-vm (a peer via
+          # n8n-workflow) fails its native build and npm ci goes red.
+          node-version: '24'
           cache: 'npm'
 
       - name: Install dependencies
@@ -83,7 +85,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: 'lts/*'
+          node-version: '24'
 
       - name: Scan the published package
         run: |
