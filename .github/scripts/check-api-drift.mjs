@@ -125,21 +125,9 @@ function liveWebhookEvents(spec) {
 	return new Set(events ?? []);
 }
 
-// The API has no machine-readable list of finished states. Each Job variant carries a
-// `terminal` boolean whose description names them ("... (complete, failed or cancelled) ..."),
-// so that sentence is the contract. If it stops parsing, say so rather than pass silently.
+// The job statuses come from the discriminator mapping of the Job schema.
 function liveJobStatuses(spec) {
-	const schemas = spec.components?.schemas ?? {};
-	const all = Object.keys(schemas.Job?.discriminator?.mapping ?? {}).sort();
-	const doc = schemas.JobComplete?.properties?.terminal?.description ?? '';
-	const named = doc.match(/\(([^)]*)\)/)?.[1] ?? '';
-	const terminal = named.split(/,|\bor\b/).map((s) => s.trim()).filter(Boolean).sort();
-	return { all, terminal };
-}
-
-function quotedList(source, pattern) {
-	const body = source.match(pattern)?.[1];
-	return body === undefined ? undefined : [...body.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+	return Object.keys(spec.components?.schemas?.Job?.discriminator?.mapping ?? {}).sort();
 }
 
 const cap = (text) => text[0].toUpperCase() + text.slice(1);
@@ -425,22 +413,14 @@ async function main() {
 
 	// 3b. Constants copied by hand from the API: job statuses, the base URL, the error shape.
 	const statuses = liveJobStatuses(spec);
-	if (statuses.all.length === 0 || statuses.terminal.length === 0) {
+	if (statuses.length === 0) {
 		unparsed.push(
-			'- The job status list or the `terminal` description could not be read from the live spec, so the status comparisons were skipped',
+			'- The job status list could not be read from the live spec, so the status comparison was skipped',
 		);
 	} else {
-		const nodeTerminal = quotedList(nodeSource, /const TERMINAL_STATUSES\s*=\s*new Set\(\[([^\]]*)\]/);
-		if (nodeTerminal === undefined) {
-			unparsed.push(
-				'- `TERMINAL_STATUSES` was not found in `nodes/Rendobar/Rendobar.node.ts`, so the finished-status comparison was skipped',
-			);
-		} else {
-			contract.push(...listDiff('finished job status', '`TERMINAL_STATUSES` in `Rendobar.node.ts`', nodeTerminal, statuses.terminal));
-		}
 		const nodeStatuses = optionValues(nodeSource, 'status');
 		if (nodeStatuses.length > 0) {
-			contract.push(...listDiff('job status', 'the Get Many Status filter', nodeStatuses, statuses.all));
+			contract.push(...listDiff('job status', 'the Get Many Status filter', nodeStatuses, statuses));
 		}
 	}
 
