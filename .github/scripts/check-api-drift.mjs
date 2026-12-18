@@ -125,6 +125,33 @@ function liveWebhookEvents(spec) {
 	return new Set(events ?? []);
 }
 
+// The API has no machine-readable list of finished states. Each Job variant carries a
+// `terminal` boolean whose description names them ("... (complete, failed or cancelled) ..."),
+// so that sentence is the contract. If it stops parsing, say so rather than pass silently.
+function liveJobStatuses(spec) {
+	const schemas = spec.components?.schemas ?? {};
+	const all = Object.keys(schemas.Job?.discriminator?.mapping ?? {}).sort();
+	const doc = schemas.JobComplete?.properties?.terminal?.description ?? '';
+	const named = doc.match(/\(([^)]*)\)/)?.[1] ?? '';
+	const terminal = named.split(/,|\bor\b/).map((s) => s.trim()).filter(Boolean).sort();
+	return { all, terminal };
+}
+
+function quotedList(source, pattern) {
+	const body = source.match(pattern)?.[1];
+	return body === undefined ? undefined : [...body.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+}
+
+const cap = (text) => text[0].toUpperCase() + text.slice(1);
+
+// Findings for two lists that should hold the same values, in the report's bullet style.
+function listDiff(what, where, node, live) {
+	const out = [];
+	for (const v of live.filter((x) => !node.includes(x))) out.push(`- ${cap(what)} \`${v}\` exists in the API but is missing from ${where}`);
+	for (const v of node.filter((x) => !live.includes(x))) out.push(`- ${cap(where)} has ${what} \`${v}\`, which the API does not have`);
+	return out;
+}
+
 // ─── node surface, parsed from source ─────────────────────────────────────────
 
 function sourceFiles() {
@@ -394,6 +421,40 @@ async function main() {
 				`- Rendobar Trigger offers webhook event \`${e}\`, which the API no longer accepts`,
 			);
 		}
+	}
+
+	// 3b. Constants copied by hand from the API: job statuses, the base URL, the error shape.
+	const statuses = liveJobStatuses(spec);
+	if (statuses.all.length === 0 || statuses.terminal.length === 0) {
+		unparsed.push(
+			'- The job status list or the `terminal` description could not be read from the live spec, so the status comparisons were skipped',
+		);
+	} else {
+		const nodeTerminal = quotedList(nodeSource, /const TERMINAL_STATUSES\s*=\s*new Set\(\[([^\]]*)\]/);
+		if (nodeTerminal === undefined) {
+			unparsed.push(
+				'- `TERMINAL_STATUSES` was not found in `nodes/Rendobar/Rendobar.node.ts`, so the finished-status comparison was skipped',
+			);
+		} else {
+			contract.push(...listDiff('finished job status', '`TERMINAL_STATUSES` in `Rendobar.node.ts`', nodeTerminal, statuses.terminal));
+		}
+		const nodeStatuses = optionValues(nodeSource, 'status');
+		if (nodeStatuses.length > 0) {
+			contract.push(...listDiff('job status', 'the Get Many Status filter', nodeStatuses, statuses.all));
+		}
+	}
+
+	const transportSource = readSource('nodes/Rendobar/shared/transport.ts');
+	const nodeBaseUrl = transportSource.match(/DEFAULT_BASE_URL\s*=\s*'([^']+)'/)?.[1];
+	const liveBaseUrl = spec.servers?.[0]?.url;
+	if (transportSource && nodeBaseUrl && liveBaseUrl && nodeBaseUrl !== liveBaseUrl) {
+		contract.push(`- \`DEFAULT_BASE_URL\` is \`${nodeBaseUrl}\` but the spec's server is \`${liveBaseUrl}\``);
+	}
+
+	// The node's error handling reads `{ error: { code, message } }`.
+	const errorShape = spec.components?.schemas?.ErrorResponse?.properties?.error?.properties ?? {};
+	if (!errorShape.code || !errorShape.message) {
+		broken.push('- `ErrorResponse` in the live spec no longer has `error.code` and `error.message`, which `nodes/Rendobar/shared/failure.ts` and `transport.ts` read');
 	}
 
 	// 4. A parameter field type the resource mapper does not know. Unmapped
