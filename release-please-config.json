@@ -8,7 +8,10 @@
   "packages": {
     ".": {
       "package-name": "@rendobar/n8n-nodes-rendobar",
-      "changelog-path": "CHANGELOG.md"
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        "nodes/Rendobar/shared/version.ts"
+      ]
     }
   }
 }
