@@ -140,7 +140,7 @@ test('Wait for Completion lets the API hold each poll and stops on job.terminal'
 	const job = (status, terminal) => ({ statusCode: 200, body: { data: { id: 'job_a', status, terminal } } });
 	const context = fakeContext(
 		[
-			{ statusCode: 201, body: { data: { id: 'job_a', status: 'running' } } },
+			{ statusCode: 201, body: { data: { id: 'job_a', status: 'running', terminal: false } } },
 			job('running', false),
 			job('complete', true),
 		],
@@ -168,5 +168,28 @@ test('Wait for Completion lets the API hold each poll and stops on job.terminal'
 		assert.deepEqual(request.qs, { wait: 45 });
 		assert.ok(request.timeout > 45_000, 'the request timeout must outlast the server hold');
 	}
+	assert.equal(items[0].json.status, 'complete');
+});
+
+test('Wait for Completion makes no poll when the submit response is already terminal', async () => {
+	const context = fakeContext(
+		[{ statusCode: 200, body: { data: { id: 'job_a', status: 'complete', terminal: true } } }],
+		{
+			params: {
+				resource: 'job',
+				operation: 'create',
+				jobType: 'ffprobe',
+				inputsMode: 'json',
+				inputs: '{"source":"https://cdn.rendobar.com/assets/examples/sample.mp4"}',
+				paramsMode: 'json',
+				paramsJson: '{"command":"-i {source}"}',
+				options: { waitForCompletion: true },
+			},
+		},
+	);
+
+	const [items] = await new Rendobar().execute.call(context);
+
+	assert.equal(context.requests.filter((request) => request.method === 'GET').length, 0);
 	assert.equal(items[0].json.status, 'complete');
 });

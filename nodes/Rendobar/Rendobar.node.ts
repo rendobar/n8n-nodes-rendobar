@@ -66,10 +66,6 @@ import {
 	type OutputMode,
 } from './shared/output';
 
-// shortcut: POST /jobs responses carry no `terminal` field yet, so only the submit check reads
-// this list. Every GET response is judged by its `terminal` field. Drop the list once POST gains it.
-const TERMINAL_STATUSES = new Set(['complete', 'failed', 'cancelled']);
-
 // GET /jobs/:id?wait=N holds the response until the job ends or N seconds pass (the API
 // accepts 0 to 45). The request timeout sits above it so the hold is never what times out.
 const MAX_HOLD_SECONDS = 45;
@@ -1839,7 +1835,6 @@ export class Rendobar implements INodeType {
 					job = unwrapData(created) ?? {};
 
 					if (waitForCompletion) {
-						const status = stringAt(job, 'status');
 						const jobId = stringAt(job, 'id');
 						if (jobId === undefined) {
 							// Waiting was asked for and cannot be done, so say so rather than
@@ -1852,7 +1847,7 @@ export class Rendobar implements INodeType {
 								i,
 							);
 						}
-						if (status === undefined || !TERMINAL_STATUSES.has(status)) {
+						if (booleanAt(job, 'terminal') !== true) {
 							const maxWaitMs =
 								toWholeNumber(readCreateOption(this, 'maxWait', i, 300), 300, 1) * 1000;
 							job = await waitForJob.call(this, jobId, maxWaitMs, i);
