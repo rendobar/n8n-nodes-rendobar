@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.2](https://github.com/rendobar/n8n-nodes-rendobar/compare/0.6.1...0.6.2) (2026-12-18)
+
+
+### Performance Improvements
+
+* let the API hold job polls and finish on job.terminal ([#55](https://github.com/rendobar/n8n-nodes-rendobar/issues/55)) ([e31aa0a](https://github.com/rendobar/n8n-nodes-rendobar/commit/e31aa0a2634e8c50cb8b82380960b4276aae6b5c))
+
 ## 0.6.1 - 2026-09-15
 
 ### Fixed
