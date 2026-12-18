@@ -2,7 +2,6 @@ import {
 	NodeApiError,
 	NodeConnectionTypes,
 	NodeOperationError,
-	sleep,
 	type IExecuteFunctions,
 	type INode,
 	type INodeExecutionData,
@@ -67,7 +66,14 @@ import {
 	type OutputMode,
 } from './shared/output';
 
+// shortcut: POST /jobs responses carry no `terminal` field yet, so only the submit check reads
+// this list. Every GET response is judged by its `terminal` field. Drop the list once POST gains it.
 const TERMINAL_STATUSES = new Set(['complete', 'failed', 'cancelled']);
+
+// GET /jobs/:id?wait=N holds the response until the job ends or N seconds pass (the API
+// accepts 0 to 45). The request timeout sits above it so the hold is never what times out.
+const MAX_HOLD_SECONDS = 45;
+const HOLD_TIMEOUT_MS = (MAX_HOLD_SECONDS + 15) * 1000;
 
 // GET /jobs caps a page at 100. Return All walks pages of this size.
 const MAX_PAGE_SIZE = 100;
@@ -504,32 +510,37 @@ function readParams(this: IExecuteFunctions, node: INode, itemIndex: number): Js
 
 // Waiting
 
-// Polls GET /jobs/:id until the job settles or maxWait elapses. Rendobar has no
-// server-side wait endpoint and CF Workers cannot hold a long connection, so this
-// is client-side. It blocks the workflow, so long jobs want the trigger instead.
+// Asks GET /jobs/:id to hold each request until the job settles or maxWait elapses.
+// It blocks the workflow, so long jobs want the trigger instead.
 async function waitForJob(
 	this: IExecuteFunctions,
 	jobId: string,
-	pollMs: number,
 	maxWaitMs: number,
 	itemIndex: number,
 ): Promise<JsonObject> {
 	const deadline = Date.now() + maxWaitMs;
 
 	for (;;) {
+		// Never hold past 'Max Wait (Seconds)'.
+		const hold = Math.max(1, Math.min(MAX_HOLD_SECONDS, Math.ceil((deadline - Date.now()) / 1000)));
 		const response = await rendobarApiRequest.call(
 			this,
-			{ method: 'GET', path: `/jobs/${encodeURIComponent(jobId)}`, idempotent: true },
+			{
+				method: 'GET',
+				path: `/jobs/${encodeURIComponent(jobId)}`,
+				qs: { wait: hold },
+				idempotent: true,
+				timeoutMs: HOLD_TIMEOUT_MS,
+			},
 			itemIndex,
 		);
 		const job = unwrapData(response) ?? {};
-		const status = stringAt(job, 'status');
 
-		if (status === 'failed') {
+		if (stringAt(job, 'status') === 'failed') {
 			throw apiError(this.getNode(), failureFromJob(job, jobId), job, itemIndex);
 		}
 
-		if (status !== undefined && TERMINAL_STATUSES.has(status)) return job;
+		if (booleanAt(job, 'terminal') === true) return job;
 
 		if (Date.now() >= deadline) {
 			const seconds = Math.round(maxWaitMs / 1000);
@@ -545,10 +556,6 @@ async function waitForJob(
 				{ message, description, code: 'WAIT_EXPIRED', retryable: true, jobId },
 			);
 		}
-
-		// Sleeping a full interval past the deadline would overshoot
-		// 'Max Wait (Seconds)' by up to one poll.
-		await sleep(Math.min(pollMs, Math.max(0, deadline - Date.now())));
 	}
 }
 
@@ -575,7 +582,6 @@ export function noOutputFile(
 	jobId: string,
 	itemIndex: number,
 ): Error {
-	const status = stringAt(job, 'status');
 	const message = withItemMarker(`Job ${jobId} has no output file to download`, itemIndex);
 	// The status is not quoted in: Rendobar's word for a stopped job is one the
 	// n8n copy guidelines ban from a message, and the three reasons cover every
@@ -587,7 +593,7 @@ export function noOutputFile(
 		message,
 		description,
 		code: 'NO_OUTPUT_FILE',
-		retryable: status === undefined || !TERMINAL_STATUSES.has(status),
+		retryable: booleanAt(job, 'terminal') !== true,
 		jobId,
 	});
 }
@@ -1239,14 +1245,6 @@ export class Rendobar implements INodeType {
 						'How long to keep waiting. Once this passes, the item stops and reports that the job is still running.',
 				},
 				{
-					displayName: 'Poll Interval (Seconds)',
-					name: 'pollInterval',
-					type: 'number',
-					default: 5,
-					typeOptions: { minValue: 2 },
-					description: 'How often to check the job status while waiting',
-				},
-				{
 					displayName: 'Wait for Completion',
 					name: 'waitForCompletion',
 					type: 'boolean',
@@ -1855,10 +1853,9 @@ export class Rendobar implements INodeType {
 							);
 						}
 						if (status === undefined || !TERMINAL_STATUSES.has(status)) {
-							const pollMs = toWholeNumber(readCreateOption(this, 'pollInterval', i, 5), 5, 1) * 1000;
 							const maxWaitMs =
 								toWholeNumber(readCreateOption(this, 'maxWait', i, 300), 300, 1) * 1000;
-							job = await waitForJob.call(this, jobId, pollMs, maxWaitMs, i);
+							job = await waitForJob.call(this, jobId, maxWaitMs, i);
 						}
 					}
 				} else if (operation === 'upload') {

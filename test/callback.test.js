@@ -281,7 +281,7 @@ test('the delivery controls live together under Options, alphabetised', () => {
 
 	assert.deepEqual(
 		[...names].sort(),
-		['callbackHeaders', 'callbackUrl', 'destinations', 'idempotencyKey', 'maxWait', 'pollInterval', 'waitForCompletion'],
+		['callbackHeaders', 'callbackUrl', 'destinations', 'idempotencyKey', 'maxWait', 'waitForCompletion'],
 		'a Create option is missing from the collection or an extra one arrived',
 	);
 	assert.deepEqual(
@@ -296,7 +296,7 @@ test('nothing that moved into Options is still declared at the top level', () =>
 	// first, which is the kind of thing that works in testing and diverges in a
 	// real workflow.
 	const top = properties.map((property) => property.name);
-	for (const moved of ['waitForCompletion', 'pollInterval', 'maxWait', 'callbackUrl', 'callbackHeaders', 'idempotencyKey']) {
+	for (const moved of ['waitForCompletion', 'maxWait', 'callbackUrl', 'callbackHeaders', 'idempotencyKey']) {
 		assert.ok(!top.includes(moved), `${moved} is declared at the top level and inside Options`);
 	}
 });

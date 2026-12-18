@@ -27,7 +27,7 @@ function fakeContext(responses, { params = {}, items = [{ json: {} }] } = {}) {
 		helpers: {
 			httpRequestWithAuthentication: async (_credentialType, options) => {
 				paths.push(options.url);
-				requests.push({ method: options.method, url: options.url, qs: options.qs });
+				requests.push({ method: options.method, url: options.url, qs: options.qs, timeout: options.timeout });
 				const next = responses.shift();
 				if (next === undefined) throw new Error('the node made an unexpected extra request');
 				return { statusCode: next.statusCode, headers: {}, body: next.body };

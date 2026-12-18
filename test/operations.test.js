@@ -8,6 +8,7 @@ const {
 	headlineOutputFile,
 	noOutputFile,
 	readJobLogs,
+	Rendobar,
 } = require('../dist/nodes/Rendobar/Rendobar.node.js');
 const { describeFailure } = require('../dist/nodes/Rendobar/shared/failure.js');
 const { NODE, fakeContext } = require('./helpers');
@@ -64,7 +65,7 @@ test('whether a missing output file is worth retrying follows the job, not the o
 	// A job still on its way to a result may well have a file on the next pass.
 	for (const status of ['waiting', 'dispatched', 'running']) {
 		assert.equal(
-			describeFailure(noOutputFile(NODE, { status }, 'job_a', 0)).retryable,
+			describeFailure(noOutputFile(NODE, { status, terminal: false }, 'job_a', 0)).retryable,
 			true,
 			`${status} should be worth another pass`,
 		);
@@ -72,7 +73,7 @@ test('whether a missing output file is worth retrying follows the job, not the o
 	// A job that has settled will not grow one, however many times it is asked.
 	for (const status of ['complete', 'failed', 'cancelled']) {
 		assert.equal(
-			describeFailure(noOutputFile(NODE, { status }, 'job_a', 0)).retryable,
+			describeFailure(noOutputFile(NODE, { status, terminal: true }, 'job_a', 0)).retryable,
 			false,
 			`${status} is settled`,
 		);
@@ -133,4 +134,39 @@ test('a malformed logs response reads as no logs rather than as data', async () 
 		const ctx = fakeContext([{ statusCode: 200, body }]);
 		assert.deepEqual(await readJobLogs.call(ctx, 'job_a', 0), []);
 	}
+});
+
+test('Wait for Completion lets the API hold each poll and stops on job.terminal', async () => {
+	const job = (status, terminal) => ({ statusCode: 200, body: { data: { id: 'job_a', status, terminal } } });
+	const context = fakeContext(
+		[
+			{ statusCode: 201, body: { data: { id: 'job_a', status: 'running' } } },
+			job('running', false),
+			job('complete', true),
+		],
+		{
+			params: {
+				resource: 'job',
+				operation: 'create',
+				jobType: 'ffprobe',
+				inputsMode: 'json',
+				inputs: '{"source":"https://cdn.rendobar.com/assets/examples/sample.mp4"}',
+				paramsMode: 'json',
+				paramsJson: '{"command":"-i {source}"}',
+				options: { waitForCompletion: true },
+			},
+		},
+	);
+
+	const [items] = await new Rendobar().execute.call(context);
+
+	// A ~60 s job: one hold of 45 s, one more for the rest. Polling every 5 s took 13 GETs.
+	const gets = context.requests.filter((request) => request.method === 'GET');
+	assert.equal(gets.length, 2);
+	for (const request of gets) {
+		assert.equal(request.url, 'https://api.example.com/jobs/job_a');
+		assert.deepEqual(request.qs, { wait: 45 });
+		assert.ok(request.timeout > 45_000, 'the request timeout must outlast the server hold');
+	}
+	assert.equal(items[0].json.status, 'complete');
 });
