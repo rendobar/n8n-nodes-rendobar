@@ -57,6 +57,15 @@ test('an address only this machine can reach is refused, with the reason', () =>
 		'https://n8n.local/webhook-waiting/7',
 		'https://n8n.internal/webhook-waiting/7',
 		'https://[::1]:5678/webhook-waiting/7',
+		'https://n8n:5678/webhook-waiting/7',
+		'https://localhost./webhook-waiting/7',
+		'https://n8n.lan/webhook-waiting/7',
+		'https://n8n.home/webhook-waiting/7',
+		'https://n8n.home.arpa/webhook-waiting/7',
+		'https://n8n.corp/webhook-waiting/7',
+		'https://n8n.private/webhook-waiting/7',
+		'https://n8n.intranet/webhook-waiting/7',
+		'https://n8n.localdomain/webhook-waiting/7',
 	];
 
 	for (const url of unreachable) {
@@ -70,7 +79,12 @@ test('an address only this machine can reach is refused, with the reason', () =>
 test('a public address that merely looks private is allowed', () => {
 	// 172.32 is outside the private 172.16-172.31 block, and a hostname that
 	// merely contains "localhost" is not localhost.
-	for (const url of ['https://172.32.0.1/hook', 'https://localhost.example.com/hook']) {
+	for (const url of [
+		'https://172.32.0.1/hook',
+		'https://localhost.example.com/hook',
+		'https://my-lan.io/hook',
+		'https://homecorp.net/hook',
+	]) {
 		assert.equal(buildCallback(url, {}).ok, true, `${url} should be allowed`);
 	}
 });

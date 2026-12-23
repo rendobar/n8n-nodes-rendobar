@@ -23,7 +23,12 @@ const RESERVED_HEADER_PREFIX = 'x-rendobar-';
 // at the loopback address n8n reports to itself, gets the fix in the message.
 const PRIVATE_HOST_PREFIX =
 	/^(localhost$|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\]$|\[fc00:|\[fe80:)/i;
-const PRIVATE_HOST_SUFFIX = /(\.internal|\.local)$/i;
+// .lan, .home, .corp and the rest exist only on a private network (RFC 6762
+// appendix G, RFC 8375 home.arpa); the API refuses them too.
+const PRIVATE_HOST_SUFFIX =
+	/\.(internal|local|lan|home|corp|private|intranet|localdomain|home\.arpa)$/i;
+// One label, such as a Docker container name: only a private network resolves it.
+const SINGLE_LABEL_HOST = /^[^.[]+$/;
 
 const TUNNEL_ADVICE =
 	'Rendobar calls back from the public internet, so the address has to be one it can reach over HTTPS. On a local n8n, start it with a tunnel (n8n start --tunnel) or put it behind a public HTTPS address, then use the resume URL that gives you.';
@@ -81,11 +86,16 @@ export function buildCallback(rawUrl: unknown, rawHeaders: unknown): CallbackRes
 		};
 	}
 
-	if (PRIVATE_HOST_PREFIX.test(parsed.hostname) || PRIVATE_HOST_SUFFIX.test(parsed.hostname)) {
+	const host = parsed.hostname.replace(/\.+$/, '');
+	if (
+		PRIVATE_HOST_PREFIX.test(host) ||
+		PRIVATE_HOST_SUFFIX.test(host) ||
+		SINGLE_LABEL_HOST.test(host)
+	) {
 		return {
 			ok: false,
 			parameter: 'Callback URL',
-			what: `points at ${parsed.hostname}, which only this machine can reach`,
+			what: `points at ${parsed.hostname}, which only this machine or its private network can reach`,
 			how: TUNNEL_ADVICE,
 		};
 	}
