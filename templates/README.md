@@ -214,7 +214,7 @@ Teams that send a short video to each customer, member or student: a year in rev
 ## How to customize
 - Write facts in the facts column separated by semicolons. A fact written as "128 | videos rendered" becomes a stat scene. A stat value can be up to 16 characters, its label up to 40, and the closing up to 40.
 - Set narration to true in Your brand and enable the three narration nodes to read each scene aloud with OpenAI. Each scene then lasts as long as its voice, and never less than the scene length you set.
-- Set captions to true to show the spoken line in a box under each scene.
+- With narration on, set captions to true to show the spoken line in a box under each scene.
 - The default music is Wallpaper by Kevin MacLeod under CC BY 4.0, so credit it or replace the link.
 ```
 
