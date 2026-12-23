@@ -1,0 +1,1064 @@
+{
+  "name": "Create a personalised video for every row in Google Sheets with Rendobar",
+  "nodes": [
+    {
+      "id": "cfd816f5-0c90-51ea-a2da-7e81ec2c0874",
+      "name": "How it works",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -1060
+      ],
+      "parameters": {
+        "content": "## How it works\n\nAdd a row to a Google Sheet with a name and a few facts, and the workflow makes that person's vertical video: a title, one animated scene per fact, an end card and a music bed. A fact written `128 | videos rendered` becomes a big number with a bar that fills. The video goes to Google Drive, and the row gets Done, the Drive link and a log line. A row that cannot render gets Error and the reason.\n\nA Code node builds the timeline from the row. Rendobar renders it while the Wait node parks the execution, so nothing polls. A row submitted twice is billed once. To render a failed row again, clear its status and change its attempt cell. It needs no AI key and runs on n8n Cloud.\n\n## Setup steps\n\n1. Create a Rendobar account at rendobar.com, make an API key on the API Keys page, and add it as a Rendobar API credential on every Rendobar node.\n2. Make a sheet with the columns id, name, headline, facts, closing, attempt, status, video_url and log. Keep ids unique and separate facts with a semicolon. Only name and facts need a value.\n3. Connect Google Sheets in the three Sheets nodes and Google Drive in the save node, and pick the same sheet each time.\n4. In Your brand, set colours, font, logo and music. The default track is Wallpaper by Kevin MacLeod under CC BY 4.0, so credit it or use your own.\n5. Click Test workflow to render every row with an empty status. Publish it to render each new row on its own.\n\n## Customize\n\nSet narration to true in Your brand, add an OpenAI credential and turn on the three narration nodes to add a spoken voice.",
+        "height": 900,
+        "width": 700
+      }
+    },
+    {
+      "id": "29ade65a-e094-5914-ac1a-a358f877043d",
+      "name": "Section: read rows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -140
+      ],
+      "parameters": {
+        "content": "### Read the rows\nA new row starts a run, and so does the manual trigger. Rows that already have a status are skipped.",
+        "height": 640,
+        "width": 1140,
+        "color": 7
+      }
+    },
+    {
+      "id": "6096bd61-194b-5deb-ade2-7899c5918677",
+      "name": "Section: build",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        -140
+      ],
+      "parameters": {
+        "content": "### Build the video\nThe loop takes one row at a time. A Code node checks it and builds the timeline. A row it cannot use goes straight to the error branch.",
+        "height": 380,
+        "width": 880,
+        "color": 7
+      }
+    },
+    {
+      "id": "c054c530-1e3a-5600-abd6-addf06e8ae48",
+      "name": "Section: narration",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        280
+      ],
+      "parameters": {
+        "content": "### Narration (off)\nTurn these three nodes on, set narration to true in Your brand and add an OpenAI credential for a spoken voice. Each scene then lasts as long as its voice.",
+        "height": 380,
+        "width": 880,
+        "color": 7
+      }
+    },
+    {
+      "id": "eecdb7ae-8c85-59cd-a457-535bdce86b08",
+      "name": "Section: render",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2900,
+        -140
+      ],
+      "parameters": {
+        "content": "### Render\nRendobar renders while the Wait node parks the execution. Rendobar calls back when the job ends, whatever the outcome.",
+        "height": 380,
+        "width": 760,
+        "color": 7
+      }
+    },
+    {
+      "id": "665b9043-2fac-5c13-aaa3-118d72475c61",
+      "name": "Section: write back",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3680,
+        -140
+      ],
+      "parameters": {
+        "content": "### Write back\nThe video goes to Drive and the row gets Done with its link. Any failure writes Error and the reason to the row.",
+        "height": 800,
+        "width": 880,
+        "color": 7
+      }
+    },
+    {
+      "id": "86d9bebb-5d4a-5974-a0ae-aeaafa81c545",
+      "name": "New row in the sheet",
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -40
+      ],
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "event": "rowAdded",
+        "options": {}
+      }
+    },
+    {
+      "id": "10fc71a2-0cef-5e40-a4c9-2d3740a3af35",
+      "name": "Run on every unprocessed row",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "56a337ed-a9c0-5925-a886-8193f1965b17",
+      "name": "Read every row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5598e831-52cd-5b1c-a15c-808e3ed3e64a",
+      "name": "Only rows with no status",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        130
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4164d67f-ad08-5793-a22b-a66448b6e309",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bad318d6-65b9-5e16-ad33-03d0d1233ee8",
+      "name": "Your brand",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        660,
+        130
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c7e27cf8-9390-5bf1-ad8a-3a2dace6e29b",
+              "name": "background",
+              "value": "#0F172A",
+              "type": "string"
+            },
+            {
+              "id": "884a9db9-4f58-5db2-aa03-84e81899ee22",
+              "name": "accent",
+              "value": "#34D399",
+              "type": "string"
+            },
+            {
+              "id": "9e75f605-7466-5092-a6dd-729a791c8bc0",
+              "name": "text",
+              "value": "#FFFFFF",
+              "type": "string"
+            },
+            {
+              "id": "d67fac46-19e3-560b-a312-13d22bbd17be",
+              "name": "font",
+              "value": "Montserrat",
+              "type": "string"
+            },
+            {
+              "id": "52ab7740-38c3-5ebc-a6ca-4dd67fc9f6d2",
+              "name": "logo_url",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "aae78c4c-bcc2-5281-a17a-3aaea3b99644",
+              "name": "music_url",
+              "value": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Wallpaper.mp3",
+              "type": "string"
+            },
+            {
+              "id": "14c2fad6-9d66-5319-a9e4-e9896ee9ab16",
+              "name": "scene_seconds",
+              "value": 3.5,
+              "type": "number"
+            },
+            {
+              "id": "f455397b-c1f0-5c90-a7d9-d81ee1c6c15b",
+              "name": "narration",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "d37e95ef-33d7-594a-ac9a-91b0868af79d",
+              "name": "captions",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "2fe6bac1-6220-5e67-a739-b556a0ea0cf2",
+              "name": "voice",
+              "value": "alloy",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "6be830c1-0a17-5e5a-a27a-5df1400fb8a4",
+      "name": "Loop over rows",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        880,
+        130
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "3ce35fef-b29b-5d14-a892-c1c48d6d4b6c",
+      "name": "Plan the scenes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        130
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Code node bodies for \"One personalised video for every row in Google Sheets\". The n8n template embeds\n// this file verbatim and the local test runner evaluates the same file, so the timeline n8n builds is\n// the one that was rendered and checked.\n//\n// A row becomes a vertical compose timeline: a title scene, one scene per fact, and an end card, with a\n// music bed under all of it. A fact written \"128 | videos rendered\" is a stat scene (a big number, a\n// label and a bar that fills). A fact without the \"|\" is a text scene.\n\n// The label, value and closing limits keep each text inside its box on a 1080x1920 frame.\nconst RECAP_LIMITS = { name: 60, headline: 80, fact: 120, value: 16, label: 40, closing: 40, facts: 6 };\nconst RECAP_SCENE_SECONDS = 3.5;\nconst RECAP_TRANSITION_SECONDS = 0.5;\n\n// Pure JS on purpose: n8n Cloud's Code node has no module imports to count on.\nfunction recapHash(text) {\n  let h = 0x811c9dc5;\n  for (let i = 0; i < text.length; i++) {\n    h ^= text.charCodeAt(i);\n    h = Math.imul(h, 0x01000193) >>> 0;\n  }\n  return h.toString(36);\n}\n\nfunction recapMix(from, to, amount) {\n  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));\n  const [a, b] = [rgb(from), rgb(to)];\n  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * amount).toString(16).padStart(2, '0')).join('')}`;\n}\n\nconst recapClean = (value) => String(value ?? '').replace(/\\s+/g, ' ').trim();\n\n// Splits the facts cell on \";\" or line breaks. \"value | label\" makes a stat, anything else is text.\nfunction parseRecapFacts(cell) {\n  return String(cell ?? '')\n    .split(/;|\\r?\\n/)\n    .map(recapClean)\n    .filter(Boolean)\n    .map((fact) => {\n      const bar = fact.indexOf('|');\n      if (bar < 1) return { kind: 'text', text: fact };\n      const value = recapClean(fact.slice(0, bar));\n      const label = recapClean(fact.slice(bar + 1));\n      return value && label ? { kind: 'stat', value, label } : { kind: 'text', text: recapClean(fact.replace('|', ' ')) };\n    });\n}\n\n// Brand settings from the \"Your brand\" node, with a default for anything blank. A colour that is not\n// #RRGGBB would break the gradient maths and the timeline, so it is refused before any credit is spent.\nfunction recapBrand(item) {\n  const text = (value, fallback) => recapClean(value) || fallback;\n  const brand = {\n    background: text(item.background, '#0F172A'),\n    accent: text(item.accent, '#34D399'),\n    text: text(item.text, '#FFFFFF'),\n    font: text(item.font, 'Montserrat'),\n    logo_url: recapClean(item.logo_url),\n    music_url: recapClean(item.music_url),\n    music_volume: item.music_volume,\n    scene_seconds: item.scene_seconds,\n    narration: item.narration === true || item.narration === 'true',\n    captions: item.captions === true || item.captions === 'true',\n  };\n  const bad = ['background', 'accent', 'text'].find((k) => !/^#[0-9a-fA-F]{6}$/.test(brand[k]));\n  return bad ? { ok: false, error: `The ${bad} colour in Your brand must look like #0F172A.` } : { ok: true, brand };\n}\n\n// Reads one row and decides what the video says. Returns { ok: false, error } for a row that cannot\n// become a video, so the workflow can write the reason back to the sheet instead of spending credit.\nfunction planRecap(row) {\n  const name = recapClean(row.name);\n  if (!name) return { ok: false, error: 'The name column is empty.' };\n  if (name.length > RECAP_LIMITS.name) return { ok: false, error: `The name is longer than ${RECAP_LIMITS.name} characters.` };\n  const facts = parseRecapFacts(row.facts);\n  if (facts.length === 0) return { ok: false, error: 'The facts column is empty. Write facts such as \"128 | videos rendered; 14 | countries\".' };\n  if (facts.length > RECAP_LIMITS.facts) return { ok: false, error: `${facts.length} facts is more than the ${RECAP_LIMITS.facts} a video can hold.` };\n  const long = facts.find((f) => (f.kind === 'stat' ? f.value.length > RECAP_LIMITS.value || f.label.length > RECAP_LIMITS.label : f.text.length > RECAP_LIMITS.fact));\n  if (long) {\n    return { ok: false, error: long.kind === 'stat' ? `A stat needs a value of at most ${RECAP_LIMITS.value} characters and a label of at most ${RECAP_LIMITS.label}.` : `A fact is longer than ${RECAP_LIMITS.fact} characters.` };\n  }\n  const headline = recapClean(row.headline) || 'Your year in review';\n  const closing = recapClean(row.closing) || `Thank you, ${name}`;\n  if (headline.length > RECAP_LIMITS.headline) return { ok: false, error: `The headline is longer than ${RECAP_LIMITS.headline} characters.` };\n  if (closing.length > RECAP_LIMITS.closing) return { ok: false, error: `The closing is longer than ${RECAP_LIMITS.closing} characters.` };\n  const scenes = [\n    { kind: 'title', name, headline, say: `${name}. ${headline}.` },\n    ...facts.map((f) => ({ ...f, say: f.kind === 'stat' ? `${f.value} ${f.label}.` : `${f.text.replace(/[.!?]+$/, '')}.` })),\n    { kind: 'end', closing, say: `${closing.replace(/[.!?]+$/, '')}.` },\n  ];\n  return { ok: true, name, scenes, sentences: scenes.map((s) => s.say), attempt: recapClean(row.attempt) };\n}\n\nfunction recapText(text, o) {\n  return {\n    asset: {\n      type: 'text',\n      text,\n      style: { fontFamily: o.font, fontSize: o.size, fontWeight: o.weight ?? 800, color: o.color, align: 'center', ...(o.background ? { background: o.background } : {}), animate: { type: o.animate ?? 'slideUp', duration: o.animateSeconds ?? 0.7 } },\n    },\n    transform: { size: { width: o.width ?? '86%', height: o.height ?? '20%' }, position: { x: '50%', y: o.y } },\n    ...(o.start ? { start: o.start } : {}),\n  };\n}\n\nfunction recapBar(brand, y, widthPct, color, grow) {\n  const size = (width) => ({ width: `${width}%`, height: '0.7%' });\n  return {\n    asset: { type: 'shape', shape: 'rectangle', color, radius: 1 },\n    transform: {\n      anchor: 'topLeft',\n      position: { x: `${(100 - widthPct) / 2}%`, y },\n      size: grow ? [{ time: 0.3, value: size(0), easing: 'easeOutCubic' }, { time: 1.6, value: size(widthPct) }] : size(widthPct),\n    },\n  };\n}\n\n// brand: { background, accent, text, font, logo_url, music_url, music_volume, narration, captions, scene_seconds }\nfunction buildRecapTimeline(plan, brand, audioUrls) {\n  const narrated = brand.narration === true && Array.isArray(audioUrls) && audioUrls.length === plan.scenes.length;\n  const seconds = Number(brand.scene_seconds) > 0 ? Number(brand.scene_seconds) : RECAP_SCENE_SECONDS;\n  const font = brand.font || 'Montserrat';\n  const wash = [brand.background, recapMix(brand.background, brand.accent, 0.22)];\n\n  const scenes = plan.scenes.map((scene, i) => {\n    const o = { font, color: brand.text };\n    const clips = [{ asset: { type: 'shape', shape: 'rectangle', color: wash, gradient: 'vertical' } }];\n\n    if (scene.kind === 'title') {\n      clips.push(recapText(scene.headline.toUpperCase(), { ...o, size: 46, weight: 700, color: brand.accent, y: '34%', height: '10%', animate: 'fade' }));\n      clips.push(recapText(scene.name, { ...o, size: scene.name.length > 22 ? 96 : 128, y: '47%', height: '26%', start: 0.25 }));\n      clips.push(recapBar(brand, '62%', 22, brand.accent, true));\n    } else if (scene.kind === 'stat') {\n      const size = Math.max(110, Math.min(260, Math.round(900 / (scene.value.length * 0.68))));\n      clips.push(recapText(scene.value, { ...o, size, color: brand.accent, y: '40%', height: '24%' }));\n      clips.push(recapText(scene.label, { ...o, size: 62, weight: 600, y: '56%', height: '14%', animate: 'fade', animateSeconds: 0.6, start: 0.4 }));\n      clips.push(recapBar(brand, '70%', 80, `${brand.text}33`, false));\n      clips.push(recapBar(brand, '70%', 80, brand.accent, true));\n    } else if (scene.kind === 'text') {\n      clips.push(recapText(scene.text, { ...o, size: 84, y: '46%', height: '40%' }));\n      clips.push(recapBar(brand, '70%', 22, brand.accent, true));\n    } else {\n      if (brand.logo_url) {\n        clips.push({ asset: { type: 'image', src: brand.logo_url }, transform: { size: { width: '34%' }, position: { x: '50%', y: '30%' } } });\n      }\n      clips.push(recapText(scene.closing, { ...o, size: 100, y: '52%', height: '28%' }));\n      clips.push(recapBar(brand, '68%', 22, brand.accent, true));\n    }\n\n    if (narrated) {\n      clips.push({ asset: { type: 'audio', src: audioUrls[i] } });\n      // A narrated scene is as long as its voice. This invisible clip keeps a short sentence from\n      // cutting the scene shorter than its animation.\n      clips.push({ asset: { type: 'shape', shape: 'rectangle', color: '#00000000' }, length: seconds });\n      if (brand.captions === true) {\n        // A text clip has no length of its own, so the caption stays for the whole scene, however long the voice is.\n        clips.push(recapText(scene.say, { ...o, size: 46, weight: 700, y: '84%', height: '12%', animate: 'fade', animateSeconds: 0.5, start: 0.2, background: '#000000A0' }));\n      }\n    }\n\n    return {\n      ...(narrated ? {} : { duration: seconds }),\n      ...(i === 0 ? {} : { transition: { transition: 'crossfade', duration: RECAP_TRANSITION_SECONDS } }),\n      clips,\n    };\n  });\n\n  const volume = Number(brand.music_volume) >= 0 && brand.music_volume !== '' && brand.music_volume != null ? Number(brand.music_volume) : narrated ? 0.15 : 0.35;\n  const overlays = brand.music_url ? [{ asset: { type: 'audio', src: brand.music_url, volume, fadeIn: 1, fadeOut: 2 } }] : [];\n  const params = {\n    schemaVersion: 1,\n    output: { format: 'mp4', resolution: { width: 1080, height: 1920 }, fps: 30 },\n    timeline: { background: brand.background, scenes, ...(overlays.length ? { overlays } : {}) },\n  };\n  const estimatedSeconds = scenes.length * seconds - (scenes.length - 1) * RECAP_TRANSITION_SECONDS;\n  // The hash covers what the row asks for, not the audio files of this run, so a narrated row keeps its key.\n  const hash = recapHash(JSON.stringify([plan.scenes, brand.background, brand.accent, brand.text, brand.font, brand.logo_url, brand.music_url, brand.music_volume, brand.scene_seconds, brand.narration === true, brand.captions === true]));\n  return { params, estimatedSeconds, hash };\n}\n\nconst brand = recapBrand($json);\nconst plan = brand.ok ? planRecap($json) : brand;\nreturn { json: {\n  row_number: $json.row_number,\n  id: $json.id ?? '',\n  attempt: plan.attempt ?? '',\n  ok: plan.ok,\n  error: plan.error ?? '',\n  name: plan.name ?? '',\n  scenes: plan.scenes ?? [],\n  sentences: plan.sentences ?? [],\n  brand: brand.brand ?? {},\n} };"
+      }
+    },
+    {
+      "id": "2eb7ae1c-9de0-511c-a922-1d8a4065c6d9",
+      "name": "Can the row be rendered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        130
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "02437755-a74c-5259-a873-b97131d707b9",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8d559d29-706d-58ce-a3fd-4b9974bcae95",
+      "name": "Add a voice?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        130
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fb510503-b908-587d-a7f0-f9c4b459dfc9",
+              "leftValue": "={{ $json.brand.narration }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "15d59fdc-818b-5538-a996-90b1ab6e2e2b",
+      "name": "Split into sentences",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        2020,
+        440
+      ],
+      "disabled": true,
+      "parameters": {
+        "fieldToSplitOut": "sentences",
+        "options": {}
+      }
+    },
+    {
+      "id": "31aa7911-0975-5200-aa2d-8ee0dfa53b48",
+      "name": "Speak each sentence",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        2240,
+        440
+      ],
+      "disabled": true,
+      "parameters": {
+        "resource": "audio",
+        "operation": "generate",
+        "model": "tts-1",
+        "input": "={{ $json.sentences }}",
+        "voice": "={{ $('Your brand').first().json.voice }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "80f0c52b-7a63-5bf2-a93d-a8685cef37f5",
+      "name": "Upload the voice to Rendobar",
+      "type": "@rendobar/n8n-nodes-rendobar.rendobar",
+      "typeVersion": 1,
+      "position": [
+        2460,
+        440
+      ],
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "binaryProperty": "data"
+      },
+      "disabled": true
+    },
+    {
+      "id": "81a07082-396e-50d4-ae34-5cd302f1ad0a",
+      "name": "Collect the voice files",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2680,
+        440
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// One item per spoken sentence came in, each carrying the URL Rendobar's upload returned.\nconst urls = $input.all().map((item) => item.json.url).filter(Boolean);\nreturn [{ json: { audio_urls: urls } }];"
+      }
+    },
+    {
+      "id": "3c8c645e-b40f-582e-addc-476ce11f2819",
+      "name": "Build the timeline",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        130
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Code node bodies for \"One personalised video for every row in Google Sheets\". The n8n template embeds\n// this file verbatim and the local test runner evaluates the same file, so the timeline n8n builds is\n// the one that was rendered and checked.\n//\n// A row becomes a vertical compose timeline: a title scene, one scene per fact, and an end card, with a\n// music bed under all of it. A fact written \"128 | videos rendered\" is a stat scene (a big number, a\n// label and a bar that fills). A fact without the \"|\" is a text scene.\n\n// The label, value and closing limits keep each text inside its box on a 1080x1920 frame.\nconst RECAP_LIMITS = { name: 60, headline: 80, fact: 120, value: 16, label: 40, closing: 40, facts: 6 };\nconst RECAP_SCENE_SECONDS = 3.5;\nconst RECAP_TRANSITION_SECONDS = 0.5;\n\n// Pure JS on purpose: n8n Cloud's Code node has no module imports to count on.\nfunction recapHash(text) {\n  let h = 0x811c9dc5;\n  for (let i = 0; i < text.length; i++) {\n    h ^= text.charCodeAt(i);\n    h = Math.imul(h, 0x01000193) >>> 0;\n  }\n  return h.toString(36);\n}\n\nfunction recapMix(from, to, amount) {\n  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));\n  const [a, b] = [rgb(from), rgb(to)];\n  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * amount).toString(16).padStart(2, '0')).join('')}`;\n}\n\nconst recapClean = (value) => String(value ?? '').replace(/\\s+/g, ' ').trim();\n\n// Splits the facts cell on \";\" or line breaks. \"value | label\" makes a stat, anything else is text.\nfunction parseRecapFacts(cell) {\n  return String(cell ?? '')\n    .split(/;|\\r?\\n/)\n    .map(recapClean)\n    .filter(Boolean)\n    .map((fact) => {\n      const bar = fact.indexOf('|');\n      if (bar < 1) return { kind: 'text', text: fact };\n      const value = recapClean(fact.slice(0, bar));\n      const label = recapClean(fact.slice(bar + 1));\n      return value && label ? { kind: 'stat', value, label } : { kind: 'text', text: recapClean(fact.replace('|', ' ')) };\n    });\n}\n\n// Brand settings from the \"Your brand\" node, with a default for anything blank. A colour that is not\n// #RRGGBB would break the gradient maths and the timeline, so it is refused before any credit is spent.\nfunction recapBrand(item) {\n  const text = (value, fallback) => recapClean(value) || fallback;\n  const brand = {\n    background: text(item.background, '#0F172A'),\n    accent: text(item.accent, '#34D399'),\n    text: text(item.text, '#FFFFFF'),\n    font: text(item.font, 'Montserrat'),\n    logo_url: recapClean(item.logo_url),\n    music_url: recapClean(item.music_url),\n    music_volume: item.music_volume,\n    scene_seconds: item.scene_seconds,\n    narration: item.narration === true || item.narration === 'true',\n    captions: item.captions === true || item.captions === 'true',\n  };\n  const bad = ['background', 'accent', 'text'].find((k) => !/^#[0-9a-fA-F]{6}$/.test(brand[k]));\n  return bad ? { ok: false, error: `The ${bad} colour in Your brand must look like #0F172A.` } : { ok: true, brand };\n}\n\n// Reads one row and decides what the video says. Returns { ok: false, error } for a row that cannot\n// become a video, so the workflow can write the reason back to the sheet instead of spending credit.\nfunction planRecap(row) {\n  const name = recapClean(row.name);\n  if (!name) return { ok: false, error: 'The name column is empty.' };\n  if (name.length > RECAP_LIMITS.name) return { ok: false, error: `The name is longer than ${RECAP_LIMITS.name} characters.` };\n  const facts = parseRecapFacts(row.facts);\n  if (facts.length === 0) return { ok: false, error: 'The facts column is empty. Write facts such as \"128 | videos rendered; 14 | countries\".' };\n  if (facts.length > RECAP_LIMITS.facts) return { ok: false, error: `${facts.length} facts is more than the ${RECAP_LIMITS.facts} a video can hold.` };\n  const long = facts.find((f) => (f.kind === 'stat' ? f.value.length > RECAP_LIMITS.value || f.label.length > RECAP_LIMITS.label : f.text.length > RECAP_LIMITS.fact));\n  if (long) {\n    return { ok: false, error: long.kind === 'stat' ? `A stat needs a value of at most ${RECAP_LIMITS.value} characters and a label of at most ${RECAP_LIMITS.label}.` : `A fact is longer than ${RECAP_LIMITS.fact} characters.` };\n  }\n  const headline = recapClean(row.headline) || 'Your year in review';\n  const closing = recapClean(row.closing) || `Thank you, ${name}`;\n  if (headline.length > RECAP_LIMITS.headline) return { ok: false, error: `The headline is longer than ${RECAP_LIMITS.headline} characters.` };\n  if (closing.length > RECAP_LIMITS.closing) return { ok: false, error: `The closing is longer than ${RECAP_LIMITS.closing} characters.` };\n  const scenes = [\n    { kind: 'title', name, headline, say: `${name}. ${headline}.` },\n    ...facts.map((f) => ({ ...f, say: f.kind === 'stat' ? `${f.value} ${f.label}.` : `${f.text.replace(/[.!?]+$/, '')}.` })),\n    { kind: 'end', closing, say: `${closing.replace(/[.!?]+$/, '')}.` },\n  ];\n  return { ok: true, name, scenes, sentences: scenes.map((s) => s.say), attempt: recapClean(row.attempt) };\n}\n\nfunction recapText(text, o) {\n  return {\n    asset: {\n      type: 'text',\n      text,\n      style: { fontFamily: o.font, fontSize: o.size, fontWeight: o.weight ?? 800, color: o.color, align: 'center', ...(o.background ? { background: o.background } : {}), animate: { type: o.animate ?? 'slideUp', duration: o.animateSeconds ?? 0.7 } },\n    },\n    transform: { size: { width: o.width ?? '86%', height: o.height ?? '20%' }, position: { x: '50%', y: o.y } },\n    ...(o.start ? { start: o.start } : {}),\n  };\n}\n\nfunction recapBar(brand, y, widthPct, color, grow) {\n  const size = (width) => ({ width: `${width}%`, height: '0.7%' });\n  return {\n    asset: { type: 'shape', shape: 'rectangle', color, radius: 1 },\n    transform: {\n      anchor: 'topLeft',\n      position: { x: `${(100 - widthPct) / 2}%`, y },\n      size: grow ? [{ time: 0.3, value: size(0), easing: 'easeOutCubic' }, { time: 1.6, value: size(widthPct) }] : size(widthPct),\n    },\n  };\n}\n\n// brand: { background, accent, text, font, logo_url, music_url, music_volume, narration, captions, scene_seconds }\nfunction buildRecapTimeline(plan, brand, audioUrls) {\n  const narrated = brand.narration === true && Array.isArray(audioUrls) && audioUrls.length === plan.scenes.length;\n  const seconds = Number(brand.scene_seconds) > 0 ? Number(brand.scene_seconds) : RECAP_SCENE_SECONDS;\n  const font = brand.font || 'Montserrat';\n  const wash = [brand.background, recapMix(brand.background, brand.accent, 0.22)];\n\n  const scenes = plan.scenes.map((scene, i) => {\n    const o = { font, color: brand.text };\n    const clips = [{ asset: { type: 'shape', shape: 'rectangle', color: wash, gradient: 'vertical' } }];\n\n    if (scene.kind === 'title') {\n      clips.push(recapText(scene.headline.toUpperCase(), { ...o, size: 46, weight: 700, color: brand.accent, y: '34%', height: '10%', animate: 'fade' }));\n      clips.push(recapText(scene.name, { ...o, size: scene.name.length > 22 ? 96 : 128, y: '47%', height: '26%', start: 0.25 }));\n      clips.push(recapBar(brand, '62%', 22, brand.accent, true));\n    } else if (scene.kind === 'stat') {\n      const size = Math.max(110, Math.min(260, Math.round(900 / (scene.value.length * 0.68))));\n      clips.push(recapText(scene.value, { ...o, size, color: brand.accent, y: '40%', height: '24%' }));\n      clips.push(recapText(scene.label, { ...o, size: 62, weight: 600, y: '56%', height: '14%', animate: 'fade', animateSeconds: 0.6, start: 0.4 }));\n      clips.push(recapBar(brand, '70%', 80, `${brand.text}33`, false));\n      clips.push(recapBar(brand, '70%', 80, brand.accent, true));\n    } else if (scene.kind === 'text') {\n      clips.push(recapText(scene.text, { ...o, size: 84, y: '46%', height: '40%' }));\n      clips.push(recapBar(brand, '70%', 22, brand.accent, true));\n    } else {\n      if (brand.logo_url) {\n        clips.push({ asset: { type: 'image', src: brand.logo_url }, transform: { size: { width: '34%' }, position: { x: '50%', y: '30%' } } });\n      }\n      clips.push(recapText(scene.closing, { ...o, size: 100, y: '52%', height: '28%' }));\n      clips.push(recapBar(brand, '68%', 22, brand.accent, true));\n    }\n\n    if (narrated) {\n      clips.push({ asset: { type: 'audio', src: audioUrls[i] } });\n      // A narrated scene is as long as its voice. This invisible clip keeps a short sentence from\n      // cutting the scene shorter than its animation.\n      clips.push({ asset: { type: 'shape', shape: 'rectangle', color: '#00000000' }, length: seconds });\n      if (brand.captions === true) {\n        // A text clip has no length of its own, so the caption stays for the whole scene, however long the voice is.\n        clips.push(recapText(scene.say, { ...o, size: 46, weight: 700, y: '84%', height: '12%', animate: 'fade', animateSeconds: 0.5, start: 0.2, background: '#000000A0' }));\n      }\n    }\n\n    return {\n      ...(narrated ? {} : { duration: seconds }),\n      ...(i === 0 ? {} : { transition: { transition: 'crossfade', duration: RECAP_TRANSITION_SECONDS } }),\n      clips,\n    };\n  });\n\n  const volume = Number(brand.music_volume) >= 0 && brand.music_volume !== '' && brand.music_volume != null ? Number(brand.music_volume) : narrated ? 0.15 : 0.35;\n  const overlays = brand.music_url ? [{ asset: { type: 'audio', src: brand.music_url, volume, fadeIn: 1, fadeOut: 2 } }] : [];\n  const params = {\n    schemaVersion: 1,\n    output: { format: 'mp4', resolution: { width: 1080, height: 1920 }, fps: 30 },\n    timeline: { background: brand.background, scenes, ...(overlays.length ? { overlays } : {}) },\n  };\n  const estimatedSeconds = scenes.length * seconds - (scenes.length - 1) * RECAP_TRANSITION_SECONDS;\n  // The hash covers what the row asks for, not the audio files of this run, so a narrated row keeps its key.\n  const hash = recapHash(JSON.stringify([plan.scenes, brand.background, brand.accent, brand.text, brand.font, brand.logo_url, brand.music_url, brand.music_volume, brand.scene_seconds, brand.narration === true, brand.captions === true]));\n  return { params, estimatedSeconds, hash };\n}\n\nconst plan = $('Plan the scenes').first().json;\nconst video = buildRecapTimeline(plan, plan.brand, $json.audio_urls);\nconst slug = plan.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'video';\nreturn { json: {\n  row_number: plan.row_number,\n  file_name: `${slug}.mp4`,\n  seconds: Math.round(video.estimatedSeconds * 10) / 10,\n  compose: video.params,\n  // Row id, a hash of what the row asks for and the optional attempt cell. The same row asked twice returns the first job\n  // instead of billing a second. A new attempt value (or an edited fact) is a new submission.\n  idempotency_key: ['recap', String(plan.id || 'row-' + plan.row_number).replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 40), video.hash, String(plan.attempt).replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 20)].filter(Boolean).join('-'),\n} };"
+      }
+    },
+    {
+      "id": "96278eca-7013-5061-aa70-7c749602069d",
+      "name": "Render the video",
+      "type": "@rendobar/n8n-nodes-rendobar.rendobar",
+      "typeVersion": 1,
+      "position": [
+        2960,
+        40
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "resource": "job",
+        "operation": "create",
+        "jobType": {
+          "__rl": true,
+          "mode": "id",
+          "value": "compose"
+        },
+        "inputsMode": "json",
+        "inputs": "={{ JSON.stringify({}) }}",
+        "paramsMode": "json",
+        "paramsJson": "={{ JSON.stringify($json.compose) }}",
+        "options": {
+          "callbackUrl": "={{ $execution.resumeUrl }}",
+          "idempotencyKey": "={{ $json.idempotency_key }}"
+        },
+        "output": "simplified"
+      }
+    },
+    {
+      "id": "4a862b07-bd18-5dc1-a15d-b3657c32abc8",
+      "name": "Wait for the render",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3180,
+        40
+      ],
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 30,
+        "resumeUnit": "minutes",
+        "options": {}
+      },
+      "webhookId": "af1845ce-14ca-51c6-ad96-0659b85dd1b9"
+    },
+    {
+      "id": "9fd49aff-0c9a-5fa6-a947-7fecc50185e7",
+      "name": "Did the render finish?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3400,
+        40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4e033c47-b33c-5043-a004-30527f624b96",
+              "leftValue": "={{ $json.body?.event }}",
+              "rightValue": "job.completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1d372923-ebd8-5e4a-ac32-6cdf6fafbc46",
+      "name": "Download the video",
+      "type": "@rendobar/n8n-nodes-rendobar.rendobar",
+      "typeVersion": 1,
+      "position": [
+        3720,
+        -40
+      ],
+      "parameters": {
+        "resource": "job",
+        "operation": "get",
+        "jobId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.body.data.jobId }}"
+        },
+        "downloadOutput": true,
+        "outputBinaryProperty": "data",
+        "output": "simplified"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c6ca77ea-a073-53c8-abc7-2ca4d56279d3",
+      "name": "Save the video to Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3940,
+        -40
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "name": "={{ $('Build the timeline').first().json.file_name }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root",
+          "cachedResultName": "/ (Root folder)"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "09182c4b-b584-5637-aeb7-c86e08b075c7",
+      "name": "Mark the row done",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        4160,
+        -40
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Build the timeline').first().json.row_number }}",
+            "status": "Done",
+            "video_url": "=https://drive.google.com/file/d/{{ $json.id }}/view",
+            "log": "=Made a video of about {{ $('Build the timeline').first().json.seconds }} s for {{ $('Download the video').first().json.cost?.formatted ?? 'an unknown cost' }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "video_url",
+              "displayName": "video_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "log",
+              "displayName": "log",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7c6f38a5-3cd2-5bfa-a1a0-ace1a1a68528",
+      "name": "Read the job log",
+      "type": "@rendobar/n8n-nodes-rendobar.rendobar",
+      "typeVersion": 1,
+      "position": [
+        3720,
+        260
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "resource": "job",
+        "operation": "getLogs",
+        "jobId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.body?.data?.jobId ?? $('Render the video').first().json.id }}"
+        },
+        "output": "simplified"
+      }
+    },
+    {
+      "id": "2b962c06-3d59-5e15-aece-767906e7203a",
+      "name": "Describe the failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3940,
+        360
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Gathers the reason from whichever step stopped: a row that could not be planned, Rendobar refusing the job,\n// or a job that failed or timed out (its last log lines).\nconst row_number = $('Plan the scenes').first().json.row_number;\nconst lines = Array.isArray($json.logs) ? $json.logs.slice(-2).map((l) => String(l.message ?? l.text ?? l.line ?? JSON.stringify(l))) : [];\nconst reason = $json.error ? String($json.error.message ?? $json.error) : $json.status ? `The render ended as ${$json.status}.` : $json.body?.event ? `The render ended with ${$json.body.event}.` : 'The render did not finish in time.';\nreturn { json: { row_number, log: [reason, ...lines].join(' | ').slice(0, 300) } };"
+      }
+    },
+    {
+      "id": "5bb76e2a-abf0-5be7-a56d-11a54c7d8035",
+      "name": "Mark the row as error",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        4160,
+        360
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $json.row_number }}",
+            "status": "Error",
+            "log": "={{ $json.log }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "log",
+              "displayName": "log",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "New row in the sheet": {
+      "main": [
+        [
+          {
+            "node": "Only rows with no status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run on every unprocessed row": {
+      "main": [
+        [
+          {
+            "node": "Read every row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read every row": {
+      "main": [
+        [
+          {
+            "node": "Only rows with no status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only rows with no status": {
+      "main": [
+        [
+          {
+            "node": "Your brand",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Your brand": {
+      "main": [
+        [
+          {
+            "node": "Loop over rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop over rows": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Plan the scenes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan the scenes": {
+      "main": [
+        [
+          {
+            "node": "Can the row be rendered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can the row be rendered?": {
+      "main": [
+        [
+          {
+            "node": "Add a voice?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Describe the failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add a voice?": {
+      "main": [
+        [
+          {
+            "node": "Split into sentences",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build the timeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split into sentences": {
+      "main": [
+        [
+          {
+            "node": "Speak each sentence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Speak each sentence": {
+      "main": [
+        [
+          {
+            "node": "Upload the voice to Rendobar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload the voice to Rendobar": {
+      "main": [
+        [
+          {
+            "node": "Collect the voice files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect the voice files": {
+      "main": [
+        [
+          {
+            "node": "Build the timeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the timeline": {
+      "main": [
+        [
+          {
+            "node": "Render the video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render the video": {
+      "main": [
+        [
+          {
+            "node": "Wait for the render",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Describe the failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for the render": {
+      "main": [
+        [
+          {
+            "node": "Did the render finish?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Did the render finish?": {
+      "main": [
+        [
+          {
+            "node": "Download the video",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read the job log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download the video": {
+      "main": [
+        [
+          {
+            "node": "Save the video to Drive",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Describe the failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the video to Drive": {
+      "main": [
+        [
+          {
+            "node": "Mark the row done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Describe the failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the job log": {
+      "main": [
+        [
+          {
+            "node": "Describe the failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark the row done": {
+      "main": [
+        [
+          {
+            "node": "Loop over rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Describe the failure": {
+      "main": [
+        [
+          {
+            "node": "Mark the row as error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark the row as error": {
+      "main": [
+        [
+          {
+            "node": "Loop over rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

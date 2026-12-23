@@ -22,6 +22,10 @@ const OUR_TYPES = {
 const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
 const templates = files.map((f) => ({ file: f, workflow: JSON.parse(readFileSync(join(dir, f), 'utf8')) }));
 
+// n8n's own OpenAI node, the one built-in node outside the base package a template may use. The recap
+// template ships it switched off, for the optional narration branch.
+const N8N_OPENAI = '@n8n/n8n-nodes-langchain.openAi';
+
 const words = (s) => s.trim().split(/\s+/).filter(Boolean).length;
 
 test('there are templates to check', () => {
@@ -76,7 +80,9 @@ for (const { file, workflow } of templates) {
 
 	test(`${file}: every node is ours or n8n's own`, () => {
 		for (const n of real) {
-			assert.ok(n.type in OUR_TYPES || n.type.startsWith('n8n-nodes-base.'), `${n.name} is ${n.type}`);
+			assert.ok(n.type in OUR_TYPES || n.type.startsWith('n8n-nodes-base.') || n.type === N8N_OPENAI, `${n.name} is ${n.type}`);
+			assert.ok(!['n8n-nodes-base.executeCommand', 'n8n-nodes-base.readWriteFile'].includes(n.type), `${n.name} needs a self-hosted n8n`);
+			if (n.type === N8N_OPENAI) assert.equal(n.disabled, true, `${n.name} costs an OpenAI call per sentence, so it ships off`);
 			assert.equal(typeof n.typeVersion, 'number', `${n.name} pins a typeVersion`);
 			assert.ok(Array.isArray(n.position) && n.position.length === 2, `${n.name} has a position`);
 		}

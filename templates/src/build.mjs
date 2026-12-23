@@ -1,4 +1,4 @@
-// Generate the four FFmpeg n8n templates. Every Code node embeds a render module
+// Generate the FFmpeg and compose n8n templates. Every Code node embeds a render module
 // from ./render verbatim, the same file the local job runner evaluated, so the
 // FFmpeg command a user's n8n builds is the one that was rendered and checked.
 // Usage: node templates/src/build.mjs [outDir]   (default: the templates folder)
@@ -54,9 +54,9 @@ const createJob = (name, position, jobType, inputs, command) => ({
     options: { callbackUrl: RESUME }, output: "simplified",
   },
 });
-const waitFor = (name, position) => ({
+const waitFor = (name, position, resumeAmount = 10, resumeUnit = "hours") => ({
   name, type: "n8n-nodes-base.wait", typeVersion: 1.1, position, webhook: true,
-  parameters: { resume: "webhook", httpMethod: "POST", limitWaitTime: true, limitType: "afterTimeInterval", resumeAmount: 10, resumeUnit: "hours", options: {} },
+  parameters: { resume: "webhook", httpMethod: "POST", limitWaitTime: true, limitType: "afterTimeInterval", resumeAmount, resumeUnit, options: {} },
 });
 const getJob = (name, position, download) => ({
   name, type: RENDOBAR, typeVersion: 1, position,
@@ -464,4 +464,181 @@ const SETUP_KEY = "1. Create a Rendobar account at rendobar.com, make an API key
   writeFileSync(join(OUT, "video-upload-qc-with-previews.json"), `${JSON.stringify(wf, null, 2)}\n`);
 }
 
-console.log(`wrote 4 templates to ${OUT}`);
+// ---------------------------------------------------------------------------
+// 5. One personalised video for every row in Google Sheets
+// ---------------------------------------------------------------------------
+{
+  const code = (lines) => withModule("recap-render.js", lines);
+  const planCode = code([
+    "const brand = recapBrand($json);",
+    "const plan = brand.ok ? planRecap($json) : brand;",
+    "return { json: {",
+    "  row_number: $json.row_number,",
+    "  id: $json.id ?? '',",
+    "  attempt: plan.attempt ?? '',",
+    "  ok: plan.ok,",
+    "  error: plan.error ?? '',",
+    "  name: plan.name ?? '',",
+    "  scenes: plan.scenes ?? [],",
+    "  sentences: plan.sentences ?? [],",
+    "  brand: brand.brand ?? {},",
+    "} };",
+  ]);
+  const collectCode = [
+    "// One item per spoken sentence came in, each carrying the URL Rendobar's upload returned.",
+    "const urls = $input.all().map((item) => item.json.url).filter(Boolean);",
+    "return [{ json: { audio_urls: urls } }];",
+  ].join("\n");
+  const buildCode = code([
+    "const plan = $('Plan the scenes').first().json;",
+    "const video = buildRecapTimeline(plan, plan.brand, $json.audio_urls);",
+    "const slug = plan.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'video';",
+    "return { json: {",
+    "  row_number: plan.row_number,",
+    "  file_name: `${slug}.mp4`,",
+    "  seconds: Math.round(video.estimatedSeconds * 10) / 10,",
+    "  compose: video.params,",
+    "  // Row id, a hash of what the row asks for and the optional attempt cell. The same row asked twice returns the first job",
+    "  // instead of billing a second. A new attempt value (or an edited fact) is a new submission.",
+    "  idempotency_key: ['recap', String(plan.id || 'row-' + plan.row_number).replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 40), video.hash, String(plan.attempt).replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 20)].filter(Boolean).join('-'),",
+    "} };",
+  ]);
+  const failCode = [
+    "// Gathers the reason from whichever step stopped: a row that could not be planned, Rendobar refusing the job,",
+    "// or a job that failed or timed out (its last log lines).",
+    "const row_number = $('Plan the scenes').first().json.row_number;",
+    "const lines = Array.isArray($json.logs) ? $json.logs.slice(-2).map((l) => String(l.message ?? l.text ?? l.line ?? JSON.stringify(l))) : [];",
+    "const reason = $json.error ? String($json.error.message ?? $json.error) : $json.status ? `The render ended as ${$json.status}.` : $json.body?.event ? `The render ended with ${$json.body.event}.` : 'The render did not finish in time.';",
+    "return { json: { row_number, log: [reason, ...lines].join(' | ').slice(0, 300) } };",
+  ].join("\n");
+  const main = [
+    "## How it works",
+    "",
+    "Add a row to a Google Sheet with a name and a few facts, and the workflow makes that person's vertical video: a title, one animated scene per fact, an end card and a music bed. A fact written `128 | videos rendered` becomes a big number with a bar that fills. The video goes to Google Drive, and the row gets Done, the Drive link and a log line. A row that cannot render gets Error and the reason.",
+    "",
+    "A Code node builds the timeline from the row. Rendobar renders it while the Wait node parks the execution, so nothing polls. A row submitted twice is billed once. To render a failed row again, clear its status and change its attempt cell. It needs no AI key and runs on n8n Cloud.",
+    "",
+    "## Setup steps",
+    "",
+    SETUP_KEY,
+    "2. Make a sheet with the columns id, name, headline, facts, closing, attempt, status, video_url and log. Keep ids unique and separate facts with a semicolon. Only name and facts need a value.",
+    "3. Connect Google Sheets in the three Sheets nodes and Google Drive in the save node, and pick the same sheet each time.",
+    "4. In Your brand, set colours, font, logo and music. The default track is Wallpaper by Kevin MacLeod under CC BY 4.0, so credit it or use your own.",
+    "5. Click Test workflow to render every row with an empty status. Publish it to render each new row on its own.",
+    "",
+    "## Customize",
+    "",
+    "Set narration to true in Your brand, add an OpenAI credential and turn on the three narration nodes to add a spoken voice.",
+  ].join("\n");
+  const sheetRef = { documentId: { __rl: true, mode: "list", value: "" }, sheetName: { __rl: true, mode: "list", value: "" } };
+  const columns = (value) => ({
+    mappingMode: "defineBelow",
+    value,
+    matchingColumns: ["row_number"],
+    schema: ["row_number", ...Object.keys(value).filter((k) => k !== "row_number")].map((id) => ({ id, displayName: id, required: false, defaultMatch: false, display: true, type: id === "row_number" ? "number" : "string", canBeUsedToMatch: true, ...(id === "row_number" ? { readOnly: true } : {}) })),
+  });
+  const condition = (seed, leftValue, operator, rightValue = "") => ({ id: uuid(`recap:${seed}`), leftValue, rightValue, operator });
+  const conditions = (...list) => ({ options: { caseSensitive: true, leftValue: "", typeValidation: "loose", version: 2 }, conditions: list, combinator: "and" });
+  const assign = (name, value, type = "string") => ({ id: uuid(`recap:brand:${name}`), name, value, type });
+  const brandFields = [
+    assign("background", "#0F172A"), assign("accent", "#34D399"), assign("text", "#FFFFFF"), assign("font", "Montserrat"),
+    assign("logo_url", ""), assign("music_url", "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Wallpaper.mp3"),
+    assign("scene_seconds", 3.5, "number"), assign("narration", false, "boolean"), assign("captions", false, "boolean"), assign("voice", "alloy"),
+  ];
+  const ifNode = (name, position, list) => ({ name, type: "n8n-nodes-base.if", typeVersion: 2.2, position, parameters: { conditions: conditions(...list), options: {} } });
+  const wf = build("recap", "Create a personalised video for every row in Google Sheets with Rendobar", [
+    sticky("How it works", main, [-80, -1060], 700, 900),
+    sticky("Section: read rows", "### Read the rows\nA new row starts a run, and so does the manual trigger. Rows that already have a status are skipped.", [-80, -140], 1140, 640, 7),
+    sticky("Section: build", "### Build the video\nThe loop takes one row at a time. A Code node checks it and builds the timeline. A row it cannot use goes straight to the error branch.", [1080, -140], 880, 380, 7),
+    sticky("Section: narration", "### Narration (off)\nTurn these three nodes on, set narration to true in Your brand and add an OpenAI credential for a spoken voice. Each scene then lasts as long as its voice.", [1980, 280], 880, 380, 7),
+    sticky("Section: render", "### Render\nRendobar renders while the Wait node parks the execution. Rendobar calls back when the job ends, whatever the outcome.", [2900, -140], 760, 380, 7),
+    sticky("Section: write back", "### Write back\nThe video goes to Drive and the row gets Done with its link. Any failure writes Error and the reason to the row.", [3680, -140], 880, 800, 7),
+    { name: "New row in the sheet", type: "n8n-nodes-base.googleSheetsTrigger", typeVersion: 1, position: row(0, -40), parameters: { pollTimes: { item: [{ mode: "everyMinute" }] }, ...sheetRef, event: "rowAdded", options: {} } },
+    { name: "Run on every unprocessed row", type: "n8n-nodes-base.manualTrigger", typeVersion: 1, position: row(0, 300), parameters: {} },
+    { name: "Read every row", type: "n8n-nodes-base.googleSheets", typeVersion: 4.5, position: row(220, 300), parameters: { resource: "sheet", operation: "read", ...sheetRef, filtersUI: { values: [] }, options: {} } },
+    { name: "Only rows with no status", type: "n8n-nodes-base.filter", typeVersion: 2.2, position: row(440, 130), parameters: { conditions: conditions(condition("no-status", "={{ $json.status }}", { type: "string", operation: "empty", singleValue: true })), options: {} } },
+    { name: "Your brand", type: "n8n-nodes-base.set", typeVersion: 3.4, position: row(660, 130), parameters: { assignments: { assignments: brandFields }, includeOtherFields: true, options: {} } },
+    loopNode("Loop over rows", row(880, 130)),
+    codeNode("Plan the scenes", row(1100, 130), planCode),
+    ifNode("Can the row be rendered?", row(1320, 130), [condition("valid", "={{ $json.ok }}", { type: "boolean", operation: "true", singleValue: true })]),
+    ifNode("Add a voice?", row(1540, 130), [condition("narrate", "={{ $json.brand.narration }}", { type: "boolean", operation: "true", singleValue: true })]),
+    { name: "Split into sentences", type: "n8n-nodes-base.splitOut", typeVersion: 1, position: row(2020, 440), disabled: true, parameters: { fieldToSplitOut: "sentences", options: {} } },
+    { name: "Speak each sentence", type: "@n8n/n8n-nodes-langchain.openAi", typeVersion: 2.3, position: row(2240, 440), disabled: true, parameters: { resource: "audio", operation: "generate", model: "tts-1", input: "={{ $json.sentences }}", voice: "={{ $('Your brand').first().json.voice }}", options: {} } },
+    { ...uploadFile("Upload the voice to Rendobar", row(2460, 440)), disabled: true },
+    codeNode("Collect the voice files", row(2680, 440), collectCode, "runOnceForAllItems"),
+    codeNode("Build the timeline", row(1760, 130), buildCode),
+    {
+      name: "Render the video", type: RENDOBAR, typeVersion: 1, position: row(2960, 40), onError: "continueErrorOutput",
+      parameters: {
+        resource: "job", operation: "create",
+        jobType: { __rl: true, mode: "id", value: "compose" },
+        inputsMode: "json", inputs: "={{ JSON.stringify({}) }}",
+        paramsMode: "json", paramsJson: "={{ JSON.stringify($json.compose) }}",
+        options: { callbackUrl: RESUME, idempotencyKey: "={{ $json.idempotency_key }}" }, output: "simplified",
+      },
+    },
+    waitFor("Wait for the render", row(3180, 40), 30, "minutes"),
+    ifNode("Did the render finish?", row(3400, 40), [condition("finished", "={{ $json.body?.event }}", { type: "string", operation: "equals" }, "job.completed")]),
+    { ...getJob("Download the video", row(3720, -40), true), onError: "continueErrorOutput" },
+    {
+      name: "Save the video to Drive", type: "n8n-nodes-base.googleDrive", typeVersion: 3, position: row(3940, -40), onError: "continueErrorOutput",
+      parameters: { name: `={{ ${"$('Build the timeline').first().json.file_name"} }}`, driveId: { __rl: true, mode: "list", value: "My Drive" }, folderId: { __rl: true, mode: "list", value: "root", cachedResultName: "/ (Root folder)" }, options: {} },
+    },
+    {
+      name: "Mark the row done", type: "n8n-nodes-base.googleSheets", typeVersion: 4.5, position: row(4160, -40), onError: "continueRegularOutput",
+      parameters: {
+        operation: "update", ...sheetRef,
+        columns: columns({
+          row_number: "={{ $('Build the timeline').first().json.row_number }}",
+          status: "Done",
+          video_url: "=https://drive.google.com/file/d/{{ $json.id }}/view",
+          log: "=Made a video of about {{ $('Build the timeline').first().json.seconds }} s for {{ $('Download the video').first().json.cost?.formatted ?? 'an unknown cost' }}",
+        }),
+        options: {},
+      },
+    },
+    { name: "Read the job log", type: RENDOBAR, typeVersion: 1, position: row(3720, 260), onError: "continueRegularOutput", parameters: { resource: "job", operation: "getLogs", jobId: { __rl: true, mode: "id", value: "={{ $json.body?.data?.jobId ?? $('Render the video').first().json.id }}" }, output: "simplified" } },
+    codeNode("Describe the failure", row(3940, 360), failCode),
+    {
+      name: "Mark the row as error", type: "n8n-nodes-base.googleSheets", typeVersion: 4.5, position: row(4160, 360), onError: "continueRegularOutput",
+      parameters: {
+        operation: "update", ...sheetRef,
+        columns: columns({ row_number: "={{ $json.row_number }}", status: "Error", log: "={{ $json.log }}" }),
+        options: {},
+      },
+    },
+  ], [
+    ["New row in the sheet", "Only rows with no status"],
+    ["Run on every unprocessed row", "Read every row"],
+    ["Read every row", "Only rows with no status"],
+    ["Only rows with no status", "Your brand"],
+    ["Your brand", "Loop over rows"],
+    ["Loop over rows", "Plan the scenes", 1],
+    ["Plan the scenes", "Can the row be rendered?"],
+    ["Can the row be rendered?", "Add a voice?", 0],
+    ["Can the row be rendered?", "Describe the failure", 1],
+    ["Add a voice?", "Split into sentences", 0],
+    ["Add a voice?", "Build the timeline", 1],
+    ["Split into sentences", "Speak each sentence"],
+    ["Speak each sentence", "Upload the voice to Rendobar"],
+    ["Upload the voice to Rendobar", "Collect the voice files"],
+    ["Collect the voice files", "Build the timeline"],
+    ["Build the timeline", "Render the video"],
+    ["Render the video", "Wait for the render", 0],
+    ["Render the video", "Describe the failure", 1],
+    ["Wait for the render", "Did the render finish?"],
+    ["Did the render finish?", "Download the video", 0],
+    ["Did the render finish?", "Read the job log", 1],
+    ["Download the video", "Save the video to Drive", 0],
+    ["Download the video", "Describe the failure", 1],
+    ["Save the video to Drive", "Mark the row done", 0],
+    ["Save the video to Drive", "Describe the failure", 1],
+    ["Read the job log", "Describe the failure"],
+    ["Mark the row done", "Loop over rows"],
+    ["Describe the failure", "Mark the row as error"],
+    ["Mark the row as error", "Loop over rows"],
+  ]);
+  writeFileSync(join(OUT, "personalised-video-for-every-sheet-row.json"), `${JSON.stringify(wf, null, 2)}\n`);
+}
+
+console.log(`wrote 5 templates to ${OUT}`);
