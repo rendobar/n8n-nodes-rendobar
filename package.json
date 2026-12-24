@@ -1,6 +1,6 @@
 {
 	"name": "@rendobar/n8n-nodes-rendobar",
-	"version": "0.7.0",
+	"version": "0.8.0",
 	"description": "Run FFmpeg commands, compose, compress and caption videos, and generate, edit or upscale images in n8n workflows",
 	"license": "MIT",
 	"homepage": "https://rendobar.com",

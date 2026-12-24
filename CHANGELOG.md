@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/rendobar/n8n-nodes-rendobar/compare/0.7.0...0.8.0) (2026-12-24)
+
+
+### Features
+
+* **node:** add search terms for the audio.censor job type ([#62](https://github.com/rendobar/n8n-nodes-rendobar/issues/62)) ([869e1eb](https://github.com/rendobar/n8n-nodes-rendobar/commit/869e1ebbc5c49ae0ca293dace17807603e37a030))
+
 ## [0.7.0](https://github.com/rendobar/n8n-nodes-rendobar/compare/0.6.2...0.7.0) (2026-12-24)
 
 
