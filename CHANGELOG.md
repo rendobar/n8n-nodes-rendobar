@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.0](https://github.com/rendobar/n8n-nodes-rendobar/compare/0.6.2...0.7.0) (2026-12-24)
+
+
+### Features
+
+* **templates:** add a personalised video for every Google Sheets row ([#63](https://github.com/rendobar/n8n-nodes-rendobar/issues/63)) ([add1065](https://github.com/rendobar/n8n-nodes-rendobar/commit/add1065f32021433e11f9de2aca3e5001efd2d9c))
+
+
+### Bug Fixes
+
+* refuse callback URLs on private network host names ([#64](https://github.com/rendobar/n8n-nodes-rendobar/issues/64)) ([4920826](https://github.com/rendobar/n8n-nodes-rendobar/commit/49208263998543a72f6f17bbb9db3658e20ebb78))
+
 ## [0.6.2](https://github.com/rendobar/n8n-nodes-rendobar/compare/0.6.1...0.6.2) (2026-12-18)
 
 
