@@ -484,6 +484,7 @@ async function main() {
 	//    with no words in the aliases works, yet nobody finds the node by searching
 	//    for that task. Every term listed here must also be in Rendobar.node.json.
 	const JOB_TYPE_SEARCH_TERMS = {
+		'audio.censor': ['censor', 'bleep', 'profanity', 'mute', 'swear', 'beep', 'redact audio'],
 		'caption.burn': ['burn subtitles', 'subtitles', 'SRT'],
 		'captions.animate': ['animated captions', 'captions', 'speech to text'],
 		compose: ['compose video', 'video timeline', 'merge videos', 'slideshow', 'lower third', 'keyframes', 'green screen', 'Lottie'],
