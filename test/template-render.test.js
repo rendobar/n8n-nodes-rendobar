@@ -17,6 +17,7 @@ const { pickQuoteFontFile } = load('quote-font-file.js', ['pickQuoteFontFile']);
 const { groupWords, buildShortRender } = load('shorts-render.js', ['groupWords', 'buildShortRender']);
 const { buildListingRender } = load('listing-render.js', ['buildListingRender']);
 const { checkUpload } = load('upload-qc.js', ['checkUpload']);
+const { recapBrand, planRecap, buildRecapTimeline } = load('recap-render.js', ['recapBrand', 'planRecap', 'buildRecapTimeline']);
 
 const media = { background_url: 'https://x.test/b.mp4', music_url: 'https://x.test/m.mp3' };
 const quoteRender = (row) => buildQuoteRender(row, chooseQuoteFont(row));
@@ -154,6 +155,70 @@ test('upload QC fails a 534 px film on resolution and passes a 1080p file', () =
 	assert.deepEqual(checkUpload(probe(1280, 534)).failed, ['Resolution']);
 	assert.equal(checkUpload(probe(1920, 1080)).passed, true);
 	assert.equal(checkUpload(probe(1080, 1920)).passed, true, 'a vertical 1080p upload counts as 1080p');
+});
+
+const recapRow = { id: '7', name: 'Maya Chen', headline: 'Your 2026 in review', facts: '128 | videos rendered; 14 | countries reached; Best month: March', closing: '' };
+const recapBrandOf = (over = {}) => recapBrand({ music_url: 'https://x.test/m.mp3', ...over }).brand;
+
+test('a recap row becomes a title, one scene per fact and an end card', () => {
+	const plan = planRecap(recapRow);
+	assert.deepEqual(plan.scenes.map((s) => s.kind), ['title', 'stat', 'stat', 'text', 'end']);
+	assert.deepEqual(plan.scenes[1], { kind: 'stat', value: '128', label: 'videos rendered', say: '128 videos rendered.' });
+	assert.equal(plan.scenes[4].closing, 'Thank you, Maya Chen', 'the closing defaults to a thank-you');
+	const { params, estimatedSeconds } = buildRecapTimeline(plan, recapBrandOf());
+	assert.equal(params.output.resolution.height, 1920);
+	assert.equal(params.timeline.scenes.length, 5);
+	assert.ok(params.timeline.scenes.every((s) => s.duration === 3.5), 'a silent video fixes each scene length');
+	assert.equal(params.timeline.scenes[0].transition, undefined);
+	assert.equal(params.timeline.scenes[1].transition.transition, 'crossfade');
+	assert.equal(estimatedSeconds, 5 * 3.5 - 4 * 0.5);
+	const music = params.timeline.overlays[0].asset;
+	assert.deepEqual([music.type, music.volume, music.fadeIn, music.fadeOut], ['audio', 0.35, 1, 2]);
+});
+
+test('a recap row that cannot render says why before any credit is spent', () => {
+	assert.match(planRecap({ ...recapRow, name: ' ' }).error, /name column is empty/);
+	assert.match(planRecap({ ...recapRow, facts: '' }).error, /facts column is empty/);
+	assert.match(planRecap({ ...recapRow, facts: 'a;b;c;d;e;f;g' }).error, /7 facts/);
+	assert.match(recapBrand({ accent: 'green' }).error, /accent colour/);
+});
+
+test('the recap idempotency hash repeats for the same row and changes with its facts', () => {
+	const hash = (row, over) => buildRecapTimeline(planRecap(row), recapBrandOf(over)).hash;
+	assert.equal(hash(recapRow), hash({ ...recapRow }));
+	assert.notEqual(hash(recapRow), hash({ ...recapRow, facts: '129 | videos rendered' }));
+	assert.notEqual(hash(recapRow), hash(recapRow, { accent: '#FF0000' }));
+});
+
+test('a narrated row keeps its idempotency hash whatever audio files this run made', () => {
+	const plan = planRecap(recapRow);
+	const urls = (tag) => plan.scenes.map((_, i) => `https://files.test/${tag}-${i}.mp3`);
+	const hash = (tag) => buildRecapTimeline(plan, recapBrandOf({ narration: true }), urls(tag)).hash;
+	assert.equal(hash('a'), hash('b'));
+});
+
+test('a recap row with text too long for its box is refused', () => {
+	assert.match(planRecap({ ...recapRow, facts: '128 | ' + 'x'.repeat(41) }).error, /label of at most 40/);
+	assert.match(planRecap({ ...recapRow, closing: 'x'.repeat(41) }).error, /closing is longer than 40/);
+	assert.equal(planRecap({ ...recapRow, attempt: ' 2 ' }).attempt, '2');
+});
+
+test('a narrated recap lets each scene take the length of its voice', () => {
+	const plan = planRecap(recapRow);
+	const urls = plan.scenes.map((_, i) => `https://x.test/voice-${i}.mp3`);
+	const { params } = buildRecapTimeline(plan, recapBrandOf({ narration: true, captions: true }), urls);
+	for (const [i, scene] of params.timeline.scenes.entries()) {
+		assert.equal(scene.duration, undefined, 'no fixed length, so the scene follows its audio');
+		assert.ok(scene.clips.some((c) => c.asset.type === 'audio' && c.asset.src === urls[i]));
+	}
+	const caption = (scene) => scene.clips.filter((c) => c.asset.type === 'text').at(-1);
+	assert.equal(caption(params.timeline.scenes[1]).asset.text, plan.scenes[1].say, 'the spoken sentence is the caption');
+	assert.equal(caption(params.timeline.scenes[1]).start, 0.2);
+	assert.ok(caption(params.timeline.scenes[1]).transform.size, 'a boxed text clip wraps a long sentence');
+	assert.ok(!params.timeline.scenes.some((scene) => scene.clips.some((c) => c.asset.type === 'subtitles')), 'a cue cannot follow a voice whose length is unknown');
+	assert.equal(params.timeline.overlays[0].asset.volume, 0.15, 'the music drops under a voice');
+	const silent = buildRecapTimeline(plan, recapBrandOf({ narration: true }), []).params;
+	assert.equal(silent.timeline.scenes[0].duration, 3.5, 'missing voice files fall back to a silent video');
 });
 
 test('the committed templates match what the generator builds', () => {

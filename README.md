@@ -26,7 +26,7 @@ Verified by n8n and listed at [n8n.io/integrations/rendobar](https://n8n.io/inte
 
 **Self-hosted n8n.** The same search works on 1.94.0 and later, as long as `N8N_COMMUNITY_PACKAGES_ENABLED` and `N8N_VERIFIED_PACKAGES_ENABLED` keep their default of `true`. The older route still works too: **Settings > Community Nodes**, then install `@rendobar/n8n-nodes-rendobar` by name. See the n8n [verified community nodes docs](https://docs.n8n.io/integrations/community-nodes/installation-and-management/install-verified-community-nodes) for details.
 
-Ready-made workflows are in [`templates/`](./templates/), including one that runs any FFmpeg command on n8n Cloud.
+Ready-made workflows are in [`templates/`](./templates/), including one that runs any FFmpeg command on n8n Cloud and one that renders a personalised video for every row in a Google Sheet.
 
 ## Credentials
 

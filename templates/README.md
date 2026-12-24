@@ -19,6 +19,7 @@ Execute Command node.
 | [Cut long videos into captioned vertical shorts with OpenAI](./captioned-shorts-from-long-videos.json) | A new recording in Drive is transcribed, and its best moments become captioned 9:16 Shorts. | File Upload, Job Create (`ffmpeg`), Job Get |
 | [Turn listing photos into a vertical video tour for real estate](./listing-photos-to-video-tour.json) | A form with photo links and listing details becomes a tour with an agent end card, emailed to the agent. | Job Create (`ffmpeg`), Job Get |
 | [Check Drive video uploads and post thumbnail and GIF previews](./video-upload-qc-with-previews.json) | A new file in Drive is checked against your rules, and its poster frame and GIF go to Slack. | File Upload, Job Create (`ffprobe`, `ffmpeg`), Job Get |
+| [Create a personalised video for every row in Google Sheets with Rendobar](./personalised-video-for-every-sheet-row.json) | Each sheet row becomes a branded video with animated text, stat scenes and a music bed, saved to Drive and marked done in the sheet. | Job Create (`compose`), File Upload (optional narration), Job Get, Job Get Logs |
 
 Every template uses the same waiting shape. The Create node carries the Wait node's
 resume URL as its callback, the execution parks with no worker held open, and
@@ -183,3 +184,38 @@ Slack.
 Setup: a Rendobar API key (free account at rendobar.com), Google Drive and
 Slack credentials, the folder to watch and the Slack channel. Change the rules
 object in the Check the upload node.
+
+### Create a personalised video for every row in Google Sheets with Rendobar
+
+Ready to submit once the owner approves. Categories: Marketing > Content Creation, Marketing > Sales. Paste this description:
+
+```markdown
+## Who is this for
+Teams that send a short video to each customer, member or student: a year in review, an onboarding recap, a milestone card. It runs on n8n Cloud, with no FFmpeg install, no Execute Command node and no AI model unless you switch narration on.
+
+## How it works
+1. A Google Sheets trigger fires on each new row. A manual branch renders every row that has no status yet.
+2. A Code node reads the row and plans the scenes: a title, one scene per fact (a number with a label becomes a stat scene), and a closing card.
+3. Rendobar's compose job renders a 1080p video with animated text, a growing accent bar, crossfades and a music bed that fades in and out. Your brand colours, font and music live in one Your brand node.
+4. A Wait node parks the execution until Rendobar calls back, so nothing polls. The idempotency key comes from the row, so a row submitted twice is billed once. To render a failed row again, clear its status and change its attempt cell.
+5. The video is saved to Google Drive and the row is marked Done with the link and the cost, or Error with the reason.
+
+## Setup
+1. Create a free account at rendobar.com, make an API key, and add it as a Rendobar credential on the Rendobar nodes.
+2. Copy the sample sheet from the repository, templates/samples/year-in-review.csv, into Google Sheets. The columns are id, name, headline, facts, closing, attempt, status, video_url and log. Keep each id unique.
+3. Connect Google Sheets in the trigger and both write-back nodes, and Google Drive in the upload node.
+4. Edit the colours, font and music in the Your brand node, then add a row.
+
+## Requirements
+- A Rendobar account
+- Google Sheets and Google Drive accounts
+- Optional, for narration: an OpenAI credential
+
+## How to customize
+- Write facts in the facts column separated by semicolons. A fact written as "128 | videos rendered" becomes a stat scene. A stat value can be up to 16 characters, its label up to 40, and the closing up to 40.
+- Set narration to true in Your brand and enable the three narration nodes to read each scene aloud with OpenAI. Each scene then lasts as long as its voice, and never less than the scene length you set.
+- With narration on, set captions to true to show the spoken line in a box under each scene.
+- The default music is Wallpaper by Kevin MacLeod under CC BY 4.0, so credit it or replace the link.
+```
+
+A silent video of about 15 seconds is estimated at about $0.015 to $0.02 on Rendobar's compose pricing ($0.06 per output minute, 15 second minimum).
