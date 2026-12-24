@@ -8,4 +8,4 @@
  * if this and the package version ever disagree, which is the part that keeps
  * it honest.
  */
-export const NODE_VERSION = '0.7.0'; // x-release-please-version
+export const NODE_VERSION = '0.8.0'; // x-release-please-version
